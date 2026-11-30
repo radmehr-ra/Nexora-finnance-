@@ -33,6 +33,39 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Fix Java Kotlin compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("project/NexoraAndroid/app/build.gradle.kts")
+          s = p.read_text()
+
+          block = """compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }"""
+
+          pattern = r'compileOptions\s*\{[^}]*\}'
+
+          if re.search(pattern, s):
+              s = re.sub(pattern, block, s, count=1)
+          else:
+              s, count = re.subn(
+                  r'android\s*\{',
+                  lambda m: m.group(0) + '\n    ' + block,
+                  s,
+                  count=1
+              )
+              if count == 0:
+                  raise Exception("Android configuration not found")
+
+          p.write_text(s)
+          print("Java target successfully set to 17")
+
+          PY
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
